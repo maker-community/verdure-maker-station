@@ -1,0 +1,8 @@
+@if (Result is "ok" or "stale" or "reason" or "queued" or "sent")
+{
+    <aside role="status">@T[Result switch {
+        "ok" => "操作已记录。", "stale" => "状态已更改，请刷新后重试。",
+        "queued" => "已重新加入发送队列。", "sent" => "已提交。审核通过后将在公开目录显示。",
+        _ => "请填写处理原因，最多 500 字。" }]</aside>
+}
+@code { [Parameter] public string? Result { get; set; } }

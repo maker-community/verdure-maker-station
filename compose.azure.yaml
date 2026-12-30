@@ -1,0 +1,39 @@
+# Standalone profile, never merge into the developer stack.
+name: verdure-station-external
+services:
+  web:
+    image: verdure-maker-station:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "127.0.0.1:5443:8443"
+    environment:
+      ASPNETCORE_URLS: https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /tls/station.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${TLS_PASSWORD:?configure certificate password}
+      AllowedHosts: ${STATION_HOST:?configure public host}
+      ConnectionStrings__station: ${AZURE_POSTGRES_CONNECTION:?configure Azure PostgreSQL with VerifyFull}
+      ReviewMail__Mode: ${REVIEW_MAIL_MODE:-Off}
+      ReviewMail__Site: ${REVIEW_SITE:-}
+      ReviewMail__Admin: ${REVIEW_ADMIN:-}
+      ReviewMail__From: ${REVIEW_FROM:-}
+      ReviewMail__Host: ${SMTP_HOST:-}
+      ReviewMail__Security: ${SMTP_SECURITY:-Auto}
+      ReviewMail__Port: ${SMTP_PORT:-587}
+      ReviewMail__User: ${SMTP_USER:-}
+      ReviewMail__Password: ${SMTP_PASSWORD:-}
+      Database__Initialize: "false"
+      Database__SeedSamples: "false"
+      Database__Spatial: "false"
+      Oidc__Authority: ${KEYCLOAK_ISSUER:?configure HTTPS realm issuer}
+      Oidc__RealmAdminRole: ${KEYCLOAK_REALM_ADMIN_ROLE:-}
+      Oidc__RealmUserRole: ${KEYCLOAK_REALM_USER_ROLE:-}
+      Oidc__ClientId: ${KEYCLOAK_CLIENT_ID:?configure client}
+      Oidc__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:?configure secret}
+      Logging__LogLevel__Microsoft.AspNetCore: Warning
+    volumes:
+      - media:/data
+      - ${TLS_PFX_PATH:?provide a certificate readable by container user}:/tls/station.pfx:ro
+volumes:
+  media:

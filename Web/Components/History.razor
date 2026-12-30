@@ -1,0 +1,32 @@
+@page "/admin/history/{Id:int}"
+@attribute [Authorize(Policy = StationRoles.AdminOnly)]
+@inject Studios Service
+<PageTitle>@T["审核记录"] · @T["创客驿站"]</PageTitle>
+<section class="moderation">
+    <a class="back" href="/admin">← @T["场地审核"]</a>
+    <h1>@T["审核记录"] · #@Id</h1>
+    @if (Log.Total == 0) { <p class="empty">@T["暂无记录"]</p> }
+    @foreach (var row in Log.Items)
+    {
+        var e = row.Event;
+        <div class="review">
+            <div>
+                <b>v@e.Version · @T[e.Action switch {
+                "submit" => "已提交审核", "resubmit" => "已重新提交", "approve" => "已通过并上线",
+                "return" => "已退回修改", "remove" => "已下线", "withdraw" => "已撤回",
+                "restore" => "已恢复示例", _ => Studios.Label(e.Action)
+            }] · @row.Actor</b>
+                <p><LocalTime Value="@e.At" Precision="second" /></p>
+                @if (e.Note != null) { <blockquote>@(T.Note(e.Note))</blockquote> }
+                @if (e.MailState != "none") { <p>@T["邮件"] · @T[e.MailState]</p> }
+            </div>
+        </div>
+    }
+    <Pager Page="Log.Page" Pages="Log.Pages" Url="@($"/admin/history/{Id}")" />
+</section>
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+    PageSet<LogRow> Log = PageSet<LogRow>.Empty;
+    protected override async Task OnParametersSetAsync() => Log = await Service.History(Id,Page ?? 1);
+}

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: verdure-keycloak
+version: 0.1.0
+appVersion: "26.8.4"

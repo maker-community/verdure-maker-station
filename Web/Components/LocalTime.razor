@@ -1,0 +1,8 @@
+<time datetime="@Utc.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" data-local-time="@Precision">@Utc.ToString(Format, System.Globalization.CultureInfo.InvariantCulture) UTC</time>
+
+@code {
+    [Parameter, EditorRequired] public DateTime Value { get; set; }
+    [Parameter] public string Precision { get; set; } = "minute";
+    DateTime Utc => Value.Kind == DateTimeKind.Local ? Value.ToUniversalTime() : DateTime.SpecifyKind(Value, DateTimeKind.Utc);
+    string Format => Precision switch { "date" => "yyyy-MM-dd", "second" => "yyyy-MM-dd HH:mm:ss", _ => "yyyy-MM-dd HH:mm" };
+}

@@ -1,0 +1,104 @@
+@page "/publish"
+@attribute [Authorize]
+@inject Studios Service
+@inject NavigationManager Navigation
+<PageTitle>@T["发布场地"] · @T["创客驿站"]</PageTitle>
+<section class="split publish">
+<div class="scene">
+    <img src="@Assets["studios/space-5.webp"]" alt="" />
+    <div><div class="eyebrow">VERDURE MAKER STATION</div><h2>@T["分享你的工作空间"]</h2></div>
+</div>
+<div class="info">
+<h1>@T[Edit == null ? "发布工作室" : "修改并重新提交"]</h1>
+@if (unavailable)
+{
+    <aside>@T["场地不可编辑"]</aside>
+    <a href="/profile">@T["个人中心"]</a>
+}
+else if (Model != null)
+{
+@if (problem != null) { <aside>@T[problem]</aside> }
+@if (!string.IsNullOrEmpty(lastNote)) { <aside>@T["处理意见"] · @lastNote</aside> }
+<EditForm Model="Model" FormName="studio" OnValidSubmit="Save" OnInvalidSubmit="Invalid" class="fields" enctype="multipart/form-data">
+    <DataAnnotationsValidator />
+    <input type="hidden" name="version" value="@version" />
+    @if (validation.Count > 0)
+    {
+        <ul class="validation-errors" role="alert">
+            @foreach (var message in validation) { <li>@T[message]</li> }
+        </ul>
+    }
+    <label>@T["名称"]<InputText @bind-Value="Model!.Name" required maxlength="48" /></label>
+    <label>@T["城市"]<InputText @bind-Value="Model!.City" required maxlength="16" list="city-options" placeholder="@T["输入中文、拼音或英文名"]" /></label>
+    <datalist id="city-options">
+        @foreach (var city in T.Cities.Known)
+        {
+            <option value="@city.Display(T.English)" label="@city.Hint(T.English)"></option>
+        }
+    </datalist>
+    <label>@T["每小时费用（元）"]<InputNumber @bind-Value="Model!.Price" min="0" max="9999" required /></label>
+    <label>@T["区域或街道（公开，选填）"]<InputText @bind-Value="Model!.Area" maxlength="80" /></label>
+    <label>@T["可用设备"]<InputTextArea @bind-Value="Model!.Tools" placeholder="@T["例如：焊台 · 显微镜 · 示波器"]" required maxlength="200" /></label>
+    <div class="contact-field">
+        <label>@T["场地联系方式（选填）"]
+            <InputText @bind-Value="Model!.Contact" maxlength="120" autocomplete="off" placeholder="@T["工作邮箱、预约网址或微信号"]" />
+        </label>
+        <label class="share-contact"><InputCheckbox @bind-Value="Model!.ShareContact" /> @T["审核通过后，允许已登录用户查看"]</label>
+        <small>@T["默认仅自己和审核员可见。建议使用场地专用联系方式。"]</small>
+    </div>
+    <PhotoPicker Current="@currentPhoto" Error="@invalid" />
+    <VButton>@T["提交审核"]</VButton>
+</EditForm>
+}
+</div>
+</section>
+@code {
+    [SupplyParameterFromQuery] public int? Edit { get; set; }
+    [SupplyParameterFromForm] private Listing? Model { get; set; }
+    private int version;
+    private string? currentPhoto;
+    private string? problem,lastNote;
+    private bool unavailable;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Edit == null) { Model ??= new(); return; }
+        var item = await Service.Editable(Edit.Value, Accounts.Id(Http.User));
+        if (item == null)
+        {
+            unavailable = true;
+            Http.Response.StatusCode = 404;
+            return;
+        }
+        version = item.Version;
+        if (Images.Exists(item)) currentPhoto = $"/media/{item.Id}/thumb?v={item.Version}";
+        lastNote = item.IsSample && item.Note != null ? T.Note(item.Note) : item.Note;
+        Model ??= new Listing { Name=item.Name, City=T.City(item.City), Area=item.Area, Contact=item.Contact, ShareContact=item.ShareContact, Price=item.Price, Tools=item.Tools };
+    }
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    private bool invalid;
+    private readonly List<string> validation = [];
+    private void Invalid(EditContext context)
+    {
+        validation.Clear();
+        void Check(string field, string message)
+        {
+            if (context.GetValidationMessages(context.Field(field)).Any()) validation.Add(message);
+        }
+        Check(nameof(Listing.Name), "场地名称不能为空，最多 48 个字符。");
+        Check(nameof(Listing.City), "城市不能为空，最多 16 个字符。");
+        Check(nameof(Listing.Price), "请填写 0 到 9999 之间的整数价格。");
+        Check(nameof(Listing.Contact), "请使用单行联系方式，最多 120 个字符。");
+        Check(nameof(Listing.Area), "区域或街道最多 80 个字符。");
+        Check(nameof(Listing.Tools), "请填写可用设备，最多 200 个字符。");
+        if (validation.Count == 0) validation.Add("请检查场地名称、城市和设备信息。");
+    }
+    private async Task Save()
+    {
+        if (unavailable) return;
+        int.TryParse(Http.Request.Form["version"],out var submittedVersion);
+        try { await Service.Submit(Accounts.Id(Http.User), Model!, Http.Request.Form.Files.GetFile("photo"), Http.RequestAborted,Edit,submittedVersion); }
+        catch (ListingProblem e) { problem = e.Message; return; }
+        catch (InvalidDataException) { invalid = true; return; }
+        Navigation.NavigateTo("/profile?result=sent", forceLoad: true);
+    }
+}

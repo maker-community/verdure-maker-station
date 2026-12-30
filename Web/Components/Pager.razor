@@ -1,0 +1,14 @@
+@if (Pages > 1)
+{
+    <div class="pager">
+        @if (Page > 1) { <a href="@Link(Page-1)">@T["上一页"]</a> }
+        <span>@Page / @Pages</span>
+        @if (Page < Pages) { <a href="@Link(Page+1)">@T["下一页"]</a> }
+    </div>
+}
+@code {
+    [Parameter] public int Page { get; set; }
+    [Parameter] public int Pages { get; set; }
+    [Parameter,EditorRequired] public string Url { get; set; } = "/";
+    string Link(int page) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url,"page",page.ToString());
+}

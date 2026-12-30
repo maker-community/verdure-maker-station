@@ -1,0 +1,31 @@
+@if (Images.Exists(Item))
+{
+    <img class="cover" loading="@(Large ? "eager" : "lazy")" decoding="async"
+         src="/media/@Item.Id/@(Large ? "full" : "thumb")" alt="@T.Name(Item)" />
+}
+else if (Item.IsSample && Sample is int id)
+{
+    var file = $"studios/{(Large ? "space" : "thumb")}-{id}.webp";
+    <img class="cover" loading="@(Large ? "eager" : "lazy")" src="@Assets[file]" alt="@T["场地示意图"]" />
+}
+else
+{
+    <div class="placeholder"><Glyph Name="all" Size="36" />@T["暂无照片"]</div>
+}
+@code {
+    int? Sample => (Item.Id, Item.Name) switch {
+        (1,"滨江电路实验室") => 1, (2,"张江原型工坊") => 2, (3,"南山信号工作室") => 3,
+        (4,"西溪微焊工坊") => 4, (5,"杨浦造物间") => 5, (6,"福田模型社") => 6,
+        _ when Item.OwnerId != null && Item.IsSample => Item.Tools switch {
+            var tools when tools.Contains("回流焊") => 4,
+            var tools when tools.Contains("模型") => 6,
+            var tools when tools.Contains("打印") => 2,
+            var tools when tools.Contains("示波器") => 3,
+            var tools when tools.Contains("显微镜") => 1,
+            _ => 5
+        },
+        _ => null
+    };
+    [Parameter,EditorRequired] public Studio Item { get; set; } = default!;
+    [Parameter] public bool Large { get; set; }
+}

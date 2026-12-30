@@ -1,0 +1,76 @@
+@page "/profile"
+@attribute [Authorize]
+@inject Accounts Service
+<PageTitle>@T["个人中心"] · @T["创客驿站"]</PageTitle>
+@if (User is not null)
+{
+<Outcome Result="@Result" />
+<section class="profile">
+    <div class="identity">
+        <div class="eyebrow">VERDURE ID</div>
+        <h1>@User.DisplayName</h1>
+        <p class="muted">@T["资料来自绿荫统一账号，每次登录时更新。"]</p>
+        <dl>
+            <dt>@T["用户名"]</dt><dd>@User.UserName</dd>
+            <dt>@T["邮箱"]</dt><dd>@(User.Email ?? T["未提供"])
+                @if (User.Email is not null) { <small>@T[User.EmailVerified ? "已验证" : "未验证"]</small> }
+            </dd>
+            <dt>@T["身份"]</dt><dd>@T[User.Roles.Contains("Admin") ? "管理员" : "普通用户"]</dd>
+            <dt>@T["注册时间"]</dt><dd><LocalTime Value="@User.CreatedAt" Precision="second" /></dd>
+            <dt>@T["最后登录"]</dt><dd><LocalTime Value="@User.LastLoginAt" Precision="second" /></dd>
+        </dl>
+        <a class="back" href="/saved"><Glyph Name="heart" />@T["我的收藏"]</a>
+    </div>
+    <div>
+        <div class="caption"><h2>@T["我的场地"]</h2>
+            <VButton Href="/publish"><Glyph Name="plus" />@T["发布场地"]</VButton>
+        </div>
+        @if (Mine.Total == 0) { <p class="empty">@T["还没有发布场地。"]</p> }
+        @foreach (var s in Mine.Items)
+        {
+            <div class="review">
+                <div class="frame"><Cover Item="s" /></div>
+                <div>
+                    @if (s.Visible) { <a href="/studios/@s.Id"><b>@T.Name(s)</b></a> }
+                    else { <b>@T.Name(s)</b> }
+                    <p>#@s.Id · @T.City(s.City) · ¥@s.Price / @T["小时"] · <strong>@T[Studios.Label(s.State)]</strong></p>
+                    <p><LocalTime Value="@s.UpdatedAt" /></p>
+                    @if (!string.IsNullOrWhiteSpace(s.Contact))
+                    {
+                        <p class="contact-line">@T["联系方式"] · @s.Contact <small>@T[s.ShareContact ? "上线后登录可见" : "仅自己和审核员可见"]</small></p>
+                    }
+                    @if (s.Note != null) { <blockquote>@T["处理意见"] · @(s.IsSample ? T.Note(s.Note) : s.Note)</blockquote> }
+                    @if (s.State is "returned" or "offline")
+                    {
+                        <a class="inline-action" href="/publish?edit=@s.Id">@T["修改并重新提交"]</a>
+                    }
+                    else
+                    {
+                        <details class="withdraw">
+                            <summary>@T[s.Visible ? "下线并修改" : "撤回申请"]</summary>
+                            <form method="post" action="/review/@s.Id">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="version" value="@s.Version" />
+                                <button name="action" value="withdraw">@T["确认撤回，修改后需要重新审核"]</button>
+                            </form>
+                        </details>
+                    }
+                </div>
+            </div>
+        }
+        <Pager Page="Mine.Page" Pages="Mine.Pages" Url="/profile" />
+    </div>
+</section>
+}
+@code {
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    private StationUser? User;
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    private PageSet<Studio> Mine = PageSet<Studio>.Empty;
+    protected override async Task OnInitializedAsync()
+    {
+        User = await Service.Get(Accounts.Id(Http.User));
+        Mine = await Service.Listings(User.Id,Page ?? 1);
+    }
+}

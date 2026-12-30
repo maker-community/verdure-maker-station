@@ -1,0 +1,26 @@
+<div class="photo-picker" data-photo-picker
+     data-choose="@T["选择照片"]" data-change="@T["更换照片"]" data-current="@T["当前封面"]"
+     data-many="@T["每次只能选择一张封面。"]" data-format="@T["请使用 JPEG、PNG 或 WebP 格式。"]"
+     data-size="@T["照片超过 20 MB，请选择小一点的图片。"]" data-decode="@T["无法读取照片，请重新选择。"]"
+     data-wait="@T["正在处理照片…"]" data-error="@T["照片处理失败，请换张图片重试。"]"
+     data-large="@T["无法压缩该图片，请选择更小的照片。"]" data-ready="@T["已就绪"]" data-compressed="@T["已压缩"]">
+    <div class="photo-heading">
+        <label for="cover-file">@T["封面照片（选填）"]</label>
+        <button class="undo-photo" type="button" hidden>@T["撤销选择"]</button>
+    </div>
+    <div class="photo-drop">
+        <div class="photo-symbol" hidden><Glyph Name="photo" Size="23" /></div>
+        <img id="preview" src="@Current" hidden="@(Current is null)" alt="@T["封面预览"]" />
+        <div class="photo-prompt" hidden>
+            <span>@T[Current == null ? "选择照片" : "更换照片"]</span>
+            <span class="drag-hint">@T["或拖到这里"]</span>
+        </div>
+        <input id="cover-file" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-help photo-status" />
+    </div>
+    <small id="photo-help" data-enhanced="@T["JPEG、PNG 或 WebP，最大 20 MB，上传前自动压缩。"]">@T["可直接上传最大 6 MB 的 JPEG、PNG 或 WebP 图片。"]</small>
+    <output id="photo-status" for="cover-file" class="@(Error ? "photo-error" : null)" aria-live="polite">@(Error ? T["图片无效或尺寸过大。"] : Current == null ? "" : T["不选新图片将保留原封面。"])</output>
+</div>
+@code {
+    [Parameter] public string? Current { get; set; }
+    [Parameter] public bool Error { get; set; }
+}

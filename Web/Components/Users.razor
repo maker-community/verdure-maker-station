@@ -1,0 +1,36 @@
+@page "/admin/users"
+@attribute [Authorize(Policy = StationRoles.AdminOnly)]
+@inject Accounts AccountService
+<PageTitle>@T["账号与场地"] · @T["创客驿站"]</PageTitle>
+<section class="moderation">
+    <a class="back" href="/admin">← @T["场地审核"]</a>
+    <h1>@T["账号与场地"]</h1>
+    <p class="muted">@T["这里只显示登录过本站的账号。角色由 Keycloak 管理。"]</p>
+    <form class="review-search" action="/admin/users">
+        <input name="q" value="@Q" type="search" aria-label="@T["关键词"]" placeholder="@T["用户名、显示名称或本地账号 ID"]" />
+        <VButton>@T["搜索"]</VButton>
+        @if (!string.IsNullOrEmpty(Q)) { <a href="/admin/users">@T["清除筛选"]</a> }
+    </form>
+    <div class="results">@T["总计"] @Members.Total</div>
+    @foreach (var u in Members.Items)
+    {
+        <div class="review">
+            <div>
+                <b>@u.Name · @u.UserName</b>
+                <p>@T[u.Roles.Contains("Admin") ? "管理员" : "普通用户"] · @u.Id</p>
+                <p>@T["最后登录"] · <LocalTime Value="@u.LastLogin" Precision="second" /></p>
+            </div>
+            <a class="inline-action" style="margin-left:auto" href="/admin?owner=@u.Id&state=@(u.Pending>0 ? "pending" : "published")">
+                @T["场地"] @u.Total · @T["待审核"] @u.Pending →
+            </a>
+        </div>
+    }
+    <Pager Page="Members.Page" Pages="Members.Pages" Url="@Url" />
+</section>
+@code {
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+    PageSet<Accounts.DirectoryEntry> Members = PageSet<Accounts.DirectoryEntry>.Empty;
+    string Url => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/admin/users","q",Q??"");
+    protected override async Task OnParametersSetAsync() => Members = await AccountService.Directory(Q, Page ?? 1);
+}

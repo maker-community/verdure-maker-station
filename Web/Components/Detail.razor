@@ -1,0 +1,50 @@
+@page "/studios/{Id:int}"
+@inject Studios Service
+@inject Accounts AccountService
+<PageTitle>@(Item is null ? T["场地已下线"] : T.Name(Item)) · @T["创客驿站"]</PageTitle>
+<a class="back" href="@Back"><Glyph Name="back" />@T["返回目录"]</a>
+@if (Item is { } s)
+{
+    <section class="detail split">
+        <div class="frame">
+            <Cover Item="s" Large="true" />
+            <SaveSpace Id="s.Id" Saved="saved" ReturnTo="@(Http.Request.Path + Http.Request.QueryString.Value)" />
+        </div>
+        <div class="info">
+            <div class="place"><Glyph Name="pin" />@T.Location(s)</div>
+            <h1>@T.Name(s)</h1>
+            <span class="price"><b>¥@s.Price</b> / @T["小时"]</span>
+            <h2>@T["可用设备"]</h2>
+            <ul>@foreach (var t in s.Tools.Split('·')) { <li>@T.Tool(t.Trim())</li> }</ul>
+            @if (s.ShareContact && !string.IsNullOrEmpty(s.Contact))
+            {
+                <h2>@T["联系场地"]</h2>
+                @if (Http.User.Identity?.IsAuthenticated == true)
+                {
+                    <p class="contact-line">@s.Contact</p>
+                }
+                else
+                {
+                    <a class="inline-action" href="/login?returnUrl=/studios/@s.Id">@T["登录后查看联系方式"]</a>
+                }
+            }
+            <aside>@T[s.IsSample ? "到访前请确认设备状态、使用培训和材料限制。演示场地不接受真实预约。" : "到访前请确认设备状态、使用培训和材料限制。"]</aside>
+        </div>
+    </section>
+}
+else { <h1>@T["场地不存在或已下线"]</h1> }
+@code {
+    [SupplyParameterFromQuery] public string? From { get; set; }
+    string Back => From is "/" or "/saved" || From?.StartsWith("/?") == true || From?.StartsWith("/#") == true
+        || From?.StartsWith("/saved?") == true || From?.StartsWith("/saved#") == true ? From! : "/";
+    [Parameter] public int Id { get; set; }
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    private Studio? Item;
+    private bool saved;
+    protected override async Task OnParametersSetAsync()
+    {
+        Item = await Service.Find(Id);
+        saved = (await AccountService.Saved(Http,[Id])).Contains(Id);
+        if (Item is null) Http.Response.StatusCode = 404;
+    }
+}

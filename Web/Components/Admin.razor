@@ -1,0 +1,107 @@
+@page "/admin"
+@attribute [Authorize(Policy = StationRoles.AdminOnly)]
+@inject Studios Service
+@inject IConfiguration Config
+@using Microsoft.AspNetCore.WebUtilities
+<PageTitle>@T["场地审核"] · @T["创客驿站"]</PageTitle>
+<section class="moderation">
+    <div class="eyebrow">VERDURE MAKER STATION</div>
+    <div class="caption"><h1>@T["场地审核"]</h1><a href="/admin/users">@T["账号与场地"] →</a></div>
+    @if (Owner != null)
+    {
+        <div class="results">@T["按发布人筛选"] · @Owner <a href="/admin">@T["清除筛选"]</a></div>
+    }
+    <p class="muted">@T["按最早申请优先，退回或下线需要填写原因。"]</p>
+    <Outcome Result="@Result" />
+    @if (Board != null)
+    {
+        <div class="status-tabs">
+            @foreach (var key in Studios.States)
+            {
+                <a href="@Link(key)" aria-current="@(key == Current ? "page" : null)">@T[Studios.Label(key)] <b>@Board.Counts.GetValueOrDefault(key)</b></a>
+            }
+        </div>
+        <div class="mailbar">
+            <span>@T["待审超过 48 小时"] <b>@Board.Overdue</b></span>
+            <span>@T[Config["ReviewMail:Mode"] switch { "Pickup"=>"邮件仅本地预览","Smtp"=>"邮件通知已开启",_=>"邮件通知未开启" }]</span>
+            <span>@T["待发送"] @Board.Waiting · @T["发送失败"] @Board.Failed</span>
+            @if (Board.Failed > 0)
+            {
+                <form method="post" action="/review/retry"><AntiforgeryToken /><button>@T["重试失败邮件"]</button></form>
+            }
+        </div>
+        <form action="/admin" class="review-search">
+            @if (Owner != null) { <input type="hidden" name="owner" value="@Owner" /> }
+            <input type="hidden" name="state" value="@Current" />
+            <input name="q" type="search" aria-label="@T["关键词"]" placeholder="@T["搜名称、城市、用户名或 #编号"]" value="@Q" />
+            <VButton>@T["搜索"]</VButton>
+            @if (!string.IsNullOrEmpty(Q)) { <a href="/admin?state=@Current&owner=@Owner">@T["清除筛选"]</a> }
+        </form>
+        @if (Board.Rows.Total == 0) { <p class="empty">@T["当前没有符合条件的场地。"]</p> }
+        @foreach (var row in Board.Rows.Items)
+        {
+            var s = row.Space;
+            <div class="case">
+                <div class="case-cover">
+                    @if (Images.Exists(s))
+                    { <a href="/media/@s.Id/full" target="_blank" rel="noopener"><Cover Item="s" /></a> }
+                    else { <Cover Item="s" /> }
+                </div>
+                <div class="case-body">
+                    <div class="case-meta">#@s.Id · @T[Studios.Label(s.State)] · @(row.Publisher ?? T[s.IsSample ? "示例" : "历史数据"]) · <LocalTime Value="@s.UpdatedAt" /></div>
+                    <h2>@T.Name(s)</h2>
+                    <p>@T.Location(s) · ¥@s.Price / @T["小时"]</p>
+                    <p>@T.Tools(s.Tools)</p>
+                    @if (!string.IsNullOrWhiteSpace(s.Contact))
+                    {
+                        <p class="contact-line">@T["联系方式"] · @s.Contact <small>@T[s.ShareContact ? "上线后登录可见" : "仅自己和审核员可见"]</small></p>
+                    }
+                    @if (s.Note != null) { <blockquote>@(s.IsSample ? T.Note(s.Note) : s.Note)</blockquote> }
+                    <a class="history" href="/admin/history/@s.Id">@T["审核记录"] ↗</a>
+                    @if (s.OwnerId == Accounts.Id(Http.User))
+                    {
+                        <p>@T["自己的场地需要其他管理员处理。"]</p>
+                    }
+                    else if (s.State is "pending" or "published" || (s.IsSample && s.OwnerId == null && s.State=="offline"))
+                    {
+                        <form method="post" action="/review/@s.Id" class="decision">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="version" value="@s.Version" />
+                            <input type="hidden" name="back" value="@Back" />
+                            @if (s.State == "pending")
+                            {
+                                <button class="pass" name="action" value="approve" formnovalidate>@T["通过并上线"]</button>
+                            }
+                            @if (s.State == "offline")
+                            {
+                                <button name="action" value="restore">@T["恢复示例"]</button>
+                            }
+                            else
+                            {
+                                <details>
+                                    <summary>@T[s.Visible ? "下线" : "退回修改"]</summary>
+                                    <textarea name="note" maxlength="500" aria-label="@T["处理意见"]" placeholder="@T["填写给发布人的原因"]"></textarea>
+                                    <button name="action" value="@(s.Visible ? "remove" : "return")">@T["确认处理"]</button>
+                                </details>
+                            }
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+        <Pager Page="Board.Rows.Page" Pages="Board.Rows.Pages" Url="@Link(Current)" />
+    }
+</section>
+@code {
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    [SupplyParameterFromQuery] public Guid? Owner { get; set; }
+    [SupplyParameterFromQuery] public string? State { get; set; }
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+    string Current => Studios.States.Contains(State) ? State! : "pending";
+    string Link(string state) => QueryHelpers.AddQueryString("/admin",new Dictionary<string,string?> { ["state"]=state,["q"]=Q,["owner"]=Owner?.ToString() });
+    string Back => QueryHelpers.AddQueryString(Link(Current),"page",Board!.Rows.Page.ToString());
+    Desk? Board;
+    protected override async Task OnParametersSetAsync() => Board = await Service.Queue(Current,Q,Page ?? 1,Owner);
+}

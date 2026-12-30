@@ -1,0 +1,24 @@
+@page "/access"
+@page "/denied"
+<PageTitle>@T["访问权限"] · @T["创客驿站"]</PageTitle>
+<section class="split gateway">
+    <div class="scene"><img src="@Assets["studios/space-1.webp"]" alt="" /></div>
+    <div class="info">
+        <div class="eyebrow">VERDURE MAKER STATION</div>
+        @if (Http.Request.Path == "/denied")
+        {
+            <h1>@T["当前账号没有操作权限"]</h1>
+            <p>@T["请联系管理员确认账号角色。"]</p>
+        }
+        else
+        {
+            <h1>@T["登录未完成"]</h1>
+            <p>@T["登录或资料同步失败，请稍后重试。"]</p>
+            <VButton Href="/login">@T["重新登录"]</VButton>
+        }
+        <a class="back" href="/"><Glyph Name="back" />@T["返回目录"]</a>
+    </div>
+</section>
+@code {
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+}

@@ -1,0 +1,75 @@
+<header class="mast">
+    <div class="wrap bar">
+        <a class="brand" href="/"><img width="40" height="35" src="@Assets["brand/mark.svg"]" alt="" />@T["创客驿站"]</a>
+        <nav>
+            <a class="explore" aria-current="@(Browsing ? "page" : null)" href="/">@T["发现空间"]</a>
+            <a aria-label="@T["我的收藏"]" aria-current="@(Here("/saved") ? "page" : null)" href="/saved">
+                <Glyph Name="heart" /><span>@T["我的收藏"]</span>
+            </a>
+        </nav>
+        <div class="utils">
+            <a class="list-space" aria-label="@T["发布场地"]" href="/publish"><Glyph Name="plus" /><span>@T["发布场地"]</span></a>
+            <details name="top">
+                <summary aria-label="@T["语言"]" title="@T["语言"]"><Glyph Name="globe" Size="19" /><span>@(T.Culture == "zh-CN" ? "中文" : "EN")</span></summary>
+                <form class="menu" method="post" action="/preferences">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnTo" value="@LanguageReturnTo" />
+                    <input type="hidden" name="theme" value="@Theme" />
+                    @foreach (var lang in Web.Localization.Labels.Languages)
+                    {
+                        <button name="language" value="@lang" lang="@lang">@(lang == "zh-CN" ? "简体中文" : "English")
+                            @if (T.Culture == lang) { <Glyph Name="check" /> }
+                        </button>
+                    }
+                </form>
+            </details>
+            <details name="top">
+                <summary aria-label="@T["外观"]" title="@T["外观"]">
+                    @if (Theme == "auto")
+                    {
+                        <span class="day"><Glyph Name="light" Size="20" /></span><span class="night"><Glyph Name="dark" Size="20" /></span>
+                    }
+                    else { <Glyph Name="@Theme" Size="20" /> }
+                </summary>
+                <form class="menu" method="post" action="/preferences">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnTo" value="@ReturnTo" />
+                    <input type="hidden" name="language" value="@T.Culture" />
+                    @foreach (var (key, label) in new[] { ("light","明亮"), ("dark","暗色"), ("auto","跟随系统") })
+                    {
+                        <button name="theme" value="@key"><Glyph Name="@key" />@T[label]
+                            @if (Theme == key) { <Glyph Name="check" /> }
+                        </button>
+                    }
+                </form>
+            </details>
+            <AuthorizeView>
+                <Authorized>
+                    <details name="top">
+                        <summary class="account" aria-label="@T["账户"]"><Glyph Name="user" /><span>@context.User.Identity?.Name</span></summary>
+                        <form class="menu" action="/session/logout" method="post">
+                            <AntiforgeryToken />
+                            <a href="/profile">@T["个人中心"]</a>
+                            @if (context.User.IsInRole("Admin")) { <a href="/admin">@T["场地审核"]</a> }
+                            <button>@T["退出"]</button>
+                        </form>
+                    </details>
+                </Authorized>
+                <NotAuthorized><a class="account" href="/login">@T["登录"]</a></NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+</header>
+@code {
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    [Parameter] public string Theme { get; set; } = "auto";
+    string ReturnTo => Http.Request.Path + Http.Request.QueryString.Value;
+    // A culture query takes precedence over the new preference cookie.
+    string LanguageReturnTo => !Http.Request.Query.ContainsKey("culture") && !Http.Request.Query.ContainsKey("ui-culture")
+        ? ReturnTo
+        : Http.Request.Path + QueryString.Create(Http.Request.Query.Where(q =>
+            !q.Key.Equals("culture", StringComparison.OrdinalIgnoreCase) &&
+            !q.Key.Equals("ui-culture", StringComparison.OrdinalIgnoreCase))).Value;
+    bool Here(string path) => Http.Request.Path == path;
+    bool Browsing => Here("/") || Http.Request.Path.StartsWithSegments("/studios");
+}

@@ -1,0 +1,11 @@
+<form class="save-space" method="post" action="/saved/@Id">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnTo" value="@ReturnTo" />
+    <button aria-pressed="@(Saved ? "true" : "false")" title="@Label" aria-label="@Label" name="save" value="@(Saved ? "no" : "yes")"><Glyph Name="heart" Size="19" /></button>
+</form>
+@code {
+    [Parameter] public int Id { get; set; }
+    [Parameter] public bool Saved { get; set; }
+    [Parameter] public string ReturnTo { get; set; } = "/";
+    string Label => Saved ? T["取消收藏"] : T["收藏空间"];
+}

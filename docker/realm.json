@@ -1,0 +1,95 @@
+{
+  "realm": "verdure-station",
+  "enabled": true,
+  "displayName": "绿荫创客驿站 · Verdure Maker Station",
+  "sslRequired": "none",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "zh-CN",
+    "en"
+  ],
+  "defaultLocale": "zh-CN",
+  "roles": {
+    "client": {
+      "station": [
+        {
+          "name": "Admin"
+        },
+        {
+          "name": "User"
+        }
+      ]
+    }
+  },
+  "users": [
+    {
+      "username": "maker",
+      "firstName": "Maker",
+      "lastName": "Demo",
+      "email": "maker@example.invalid",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STATION_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "station": [
+          "Admin",
+          "User"
+        ]
+      }
+    },
+    {
+      "username": "member",
+      "firstName": "Station",
+      "lastName": "Member",
+      "email": "member@example.invalid",
+      "enabled": true,
+      "emailVerified": false,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEMBER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "station": [
+          "User"
+        ]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "station",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${STATION_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "${STATION_ORIGIN}/signin-oidc",
+        "${STATION_SECONDARY}/signin-oidc"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "${STATION_ORIGIN}/signout-callback-oidc##${STATION_SECONDARY}/signout-callback-oidc",
+        "pkce.code.challenge.method": "S256"
+      },
+      "name": "绿荫创客驿站",
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "roles",
+        "profile",
+        "basic",
+        "email"
+      ]
+    }
+  ]
+}

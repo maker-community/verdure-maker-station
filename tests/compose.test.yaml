@@ -1,0 +1,12 @@
+services:
+  identity:
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: suite
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${SUITE_PASSWORD:?run tests/integration.py}
+  web:
+    image: ${CHECK_IMAGE:-verdure-maker-station:local}
+    environment:
+      Database__Spatial: "false"
+      Oidc__RealmAdminRole: station-review-admin
+  db:
+    image: postgres:17.6

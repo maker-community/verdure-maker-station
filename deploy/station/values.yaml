@@ -1,0 +1,7 @@
+image: verdure-maker-station:local
+host: station.example.com
+secret: station-runtime
+ingress: false
+tlsSecret: station-tls
+mailMode: "Off"
+existingClaim: ""

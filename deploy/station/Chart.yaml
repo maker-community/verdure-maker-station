@@ -1,0 +1,4 @@
+apiVersion: v2
+name: station
+version: 0.2.0
+description: MakerStation with external PostgreSQL and Keycloak

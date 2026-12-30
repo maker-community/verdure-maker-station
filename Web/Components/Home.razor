@@ -1,0 +1,128 @@
+@page "/"
+@page "/saved"
+@inject Studios Service
+@inject Accounts AccountService
+<PageTitle>@(Favorites ? T["我的收藏"] : T["发现空间"]) · @T["创客驿站"]</PageTitle>
+@if (!Favorites)
+{
+    <section class="hero">
+        <picture>
+            <source media="(max-width: 760px)" srcset="@Assets["studios/bench-780.webp"]" />
+            <img fetchpriority="high" src="@Assets["studios/bench-1600.webp"]" alt="" />
+        </picture>
+        <div class="hero-copy">
+            <div class="eyebrow">VERDURE MAKER STATION</div>
+            <h1>@T["找到你的创作空间"]</h1>
+            <form class="search" action="/" method="get" role="search">
+                <label class="city">
+                    <Glyph Name="pin" Size="20" />
+                    <select name="city" aria-label="@T["城市"]">
+                        <option value="" selected="@string.IsNullOrEmpty(City)">@T["全国"]</option>
+                        @foreach (var city in Cities)
+                        {
+                            <option value="@city.Key" selected="@(city.Key == City)" title="@city.Hint(T.English)">@city.Display(T.English)</option>
+                        }
+                    </select>
+                    <Glyph Name="down" Size="15" />
+                </label>
+                <input type="search" name="q" aria-label="@T["关键词"]" value="@T.SearchLabel(Q ?? "")" placeholder="@T["搜索空间名称或设备"]" />
+                @if (Type != null) { <input type="hidden" name="type" value="@Type" /> }
+                @if (Sort != null) { <input type="hidden" name="sort" value="@Sort" /> }
+                <button aria-label="@T["搜索"]"><Glyph Name="search" Size="20" /><span>@T["搜索"]</span></button>
+            </form>
+            <div class="hot">
+                <span>@T["热门搜索"]</span>
+                @foreach (var term in new[] { "焊台", "3D 打印", "示波器", "显微镜" })
+                {
+                    <a href="@Link(q:T.Tool(term),city:City,sort:Sort)">@T[term]</a>
+                }
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    <h1>@T["我的收藏"]</h1>
+    <p class="muted">@T[Http.User.Identity?.IsAuthenticated == true ? "已上线的收藏空间，登录后跨设备可见。" : "在此浏览器保存的最近 60 个空间。"]</p>
+}
+<div class="tools" id="spaces">
+    <div class="types">
+        @foreach (var (key, name) in Categories)
+        {
+            <a aria-current="@((Type ?? "all") == key ? "true" : null)" href="@Link(key,Sort,Q,City)"><Glyph Name="@key" />@T[name]</a>
+        }
+    </div>
+    <details class="order">
+        <summary><Glyph Name="sort" /><span>@T[Orders.First(o => o.key == (Sort ?? "default")).name]</span><Glyph Name="down" Size="15" /></summary>
+        <div class="menu">
+            @foreach (var (key, name) in Orders)
+            {
+                <a href="@Link(Type,key,Q,City)">@T[name] @if ((Sort ?? "default") == key) { <Glyph Name="check" /> }</a>
+            }
+        </div>
+    </details>
+</div>
+@if (!string.IsNullOrWhiteSpace(Q) || !string.IsNullOrEmpty(City))
+{
+    <div class="results">@T.City(City ?? "") @T.SearchLabel(Q ?? "") · @Matches.Total @T[Matches.Total == 1 ? "个空间（单数）" : "个空间"] <a href="@Root">@T["清除筛选"]</a></div>
+}
+<div class="grid">
+    @foreach (var s in Matches.Items)
+    {
+        <div class="listing" id="item-@s.Id">
+            <VCard Href="@($"/studios/{s.Id}?from={Uri.EscapeDataString(Current + "#item-" + s.Id)}")">
+                <div class="frame">
+                    <Cover Item="s" />
+                    <div class="location"><Glyph Name="pin" Size="16" />@T.City(s.City) @if (s.IsSample) { <span>· @T["示例"]</span> }</div>
+                </div>
+                <div class="caption">
+                    <h2>@T.Name(s)</h2>
+                    <span class="price"><b>¥@s.Price</b> / @T["小时"]</span>
+                </div>
+                <p>@T.Tools(s.Tools)</p>
+            </VCard>
+            <SaveSpace Id="s.Id" Saved="Saved.Contains(s.Id)" ReturnTo="@(Current + (Favorites ? "#spaces" : "#item-" + s.Id))" />
+        </div>
+    }
+</div>
+<Pager Page="Matches.Page" Pages="Matches.Pages" Url="@Link(Type,Sort,Q,City)" />
+@if (Matches.Total == 0)
+{
+    <div class="empty">
+        <Glyph Name="@(Favorites ? "heart" : "search")" Size="32" />
+        <h2>@(Favorites && Saved.Length == 0 ? T["还没有收藏空间"] : T["没有匹配的工作室。"])</h2>
+        <a href="@(Favorites && Type != null ? Root : "/")">@T["查看全部"]</a>
+    </div>
+}
+@code {
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public string? City { get; set; }
+    [SupplyParameterFromQuery(Name="type")] public string? Type { get; set; }
+    [SupplyParameterFromQuery] public string? Sort { get; set; }
+    static readonly (string key, string name)[] Categories = [("all","全部空间"),("solder","电子焊接"),("print","3D 打印"),("test","仪器测试"),("model","模型制作")];
+    static readonly (string key, string name)[] Orders = [("default","最新发布"),("low","价格从低到高"),("high","价格从高到低")];
+    bool Favorites => Http.Request.Path == "/saved";
+    string Root => Favorites ? "/saved" : "/";
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+    string Current => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Link(Type,Sort,Q,City),"page",Matches.Page.ToString());
+    string Link(string? type = null, string? sort = null, string? q = null, string? city = null)
+        => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Root, new Dictionary<string,string?> {
+            ["type"] = type == "all" ? null : type, ["sort"] = sort == "default" ? null : sort,
+            ["q"] = string.IsNullOrWhiteSpace(q) ? null : q, ["city"] = string.IsNullOrEmpty(city) ? null : city });
+    private int[] Saved = [];
+    private PageSet<Studio> Matches = PageSet<Studio>.Empty;
+    private Web.Localization.CityEntry[] Cities = [];
+    protected override async Task OnParametersSetAsync()
+    {
+        City = T.Cities.Filter(City).Key;
+        if (!Categories.Any(c => c.key == Type)) Type = null;
+        if (!Orders.Any(o => o.key == Sort)) Sort = null;
+        Cities = await Service.Cities();
+        var signed = Http.User.Identity?.IsAuthenticated == true;
+        Matches = await Service.Search(Q, City, Page ?? 1, Type, Sort,
+            Favorites && !signed ? Shortlist.Read(Http.Request) : null,
+            Favorites && signed ? Accounts.Id(Http.User) : null);
+        Saved = await AccountService.Saved(Http, Matches.Items.Select(x => x.Id).ToArray());
+    }
+}

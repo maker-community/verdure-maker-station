@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="@T.Culture" data-theme="@Theme">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <base href="/" />
+    <link rel="icon" href="@Assets["brand/mark.svg"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["Web.styles.css"]" />
+    <HeadOutlet />
+</head>
+<body data-enhance-nav="false">
+    <SiteHeader Theme="@Theme" />
+    <main>
+        <Router AppAssembly="typeof(App).Assembly">
+            <Found Context="route"><AuthorizeRouteView RouteData="route" /></Found>
+        </Router>
+    </main>
+    <SiteFooter />
+    @if (Http.Request.Path.StartsWithSegments("/publish") && Http.Response.StatusCode == 200)
+    {
+        <script type="module" src="@Assets["upload.js"]"></script>
+    }
+    @if (Http.Request.Path.StartsWithSegments("/profile") || Http.Request.Path.StartsWithSegments("/admin"))
+    {
+        <script type="module" src="@Assets["local-time.js"]"></script>
+    }
+</body>
+</html>
+@code {
+    [CascadingParameter] public HttpContext Http { get; set; } = default!;
+    string Theme => Http.Request.Cookies["station.theme"] switch { "light" => "light", "dark" => "dark", _ => "auto" };
+}
